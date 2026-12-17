@@ -41,15 +41,15 @@ func NewClient(userAgent string) (Client, error) {
 	}
 
 	if _, ok := c.GetDefaultRegion(); !ok {
-		return nil, errors.New("Scaleway default region must be set")
+		return nil, errors.New("default Scaleway region must be set")
 	}
 
 	if _, ok := c.GetDefaultProjectID(); !ok {
-		return nil, errors.New("Scaleway default project ID must be set")
+		return nil, errors.New("default Scaleway project ID must be set")
 	}
 
 	if _, ok := c.GetDefaultZone(); !ok {
-		return nil, errors.New("Scaleway default zone must be set")
+		return nil, errors.New("default Scaleway zone must be set")
 	}
 
 	return &client{

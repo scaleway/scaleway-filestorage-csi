@@ -59,7 +59,7 @@ func (apiMetadataSource) Get() (m *instance.Metadata, err error) {
 	if err != nil {
 		return nil, fmt.Errorf("failed to get metadata from API: %w", err)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 
 	if resp.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("metadata API did not return 200: got %d", resp.StatusCode)
@@ -81,7 +81,7 @@ func (cloudInitMetadataSource) Get() (*instance.Metadata, error) {
 	if err != nil {
 		return nil, fmt.Errorf("failed to open cloud-init data file: %w", err)
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 
 	data := cloudInitInstanceData{}
 	if err = json.NewDecoder(f).Decode(&data); err != nil {

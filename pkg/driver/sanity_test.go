@@ -54,5 +54,7 @@ func TestSanityCSI(t *testing.T) {
 	}
 	sanity.Test(t, config)
 	driver.srv.GracefulStop()
-	os.RemoveAll(endpoint)
+	if err := os.RemoveAll(endpoint); err != nil {
+		t.Errorf("failed to remove endpoint: %s", err)
+	}
 }
