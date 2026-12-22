@@ -124,7 +124,7 @@ var _ = Describe("Sanity", func() {
 			Signer:  sshSigner,
 		}
 		Eventually(client.Open).WithContext(ctx).Should(Succeed())
-		defer client.Close()
+		defer func() { _ = client.Close() }()
 
 		By("Building csi driver")
 		outDriver := filepath.Join(os.TempDir(), fmt.Sprintf("csi-%d", GinkgoRandomSeed()))
@@ -139,7 +139,7 @@ var _ = Describe("Sanity", func() {
 		Expect(err).NotTo(HaveOccurred())
 		resp, err := http.DefaultClient.Do(req)
 		Expect(err).NotTo(HaveOccurred())
-		defer resp.Body.Close()
+		defer func() { _ = resp.Body.Close() }()
 
 		Expect(resp.StatusCode).To(Equal(http.StatusOK))
 
@@ -256,7 +256,7 @@ func (s *sshClient) RunCmd(ctx context.Context, cmd string, env map[string]strin
 			envString.WriteString(" ")
 		}
 
-		envString.WriteString(fmt.Sprintf("%s=%s", k, v))
+		fmt.Fprintf(&envString, "%s=%s", k, v)
 	}
 
 	result := make(chan sshResult)
@@ -273,7 +273,7 @@ func (s *sshClient) RunCmd(ctx context.Context, cmd string, env map[string]strin
 	}()
 
 	go func() {
-		defer session.Close()
+		defer func() { _ = session.Close() }()
 		defer close(result)
 		select {
 		case <-ctx.Done():
@@ -287,18 +287,22 @@ func (s *sshClient) RunCmd(ctx context.Context, cmd string, env map[string]strin
 }
 
 // UploadFile uploads a local file to the server.
-func (s *sshClient) UploadFile(local, remote string, mode os.FileMode) error {
+func (s *sshClient) UploadFile(local, remote string, mode os.FileMode) (err error) {
 	lf, err := os.Open(local)
 	if err != nil {
 		return fmt.Errorf("failed to open local file: %w", err)
 	}
-	defer lf.Close()
+	defer func() { _ = lf.Close() }()
 
 	rf, err := s.sftp.Create(remote)
 	if err != nil {
 		return fmt.Errorf("failed to create remote file: %w", err)
 	}
-	defer rf.Close()
+	defer func() {
+		if closeErr := rf.Close(); closeErr != nil {
+			err = errors.Join(err, fmt.Errorf("failed to close remote file: %w", closeErr))
+		}
+	}()
 
 	if _, err := io.Copy(rf, lf); err != nil {
 		return fmt.Errorf("failed to upload file: %w", err)
@@ -327,7 +331,7 @@ func untargz(r io.Reader, target string) error {
 	if err != nil {
 		return fmt.Errorf("failed to create gzip reader: %w", err)
 	}
-	defer archive.Close()
+	defer func() { _ = archive.Close() }()
 	tarReader := tar.NewReader(archive)
 
 	for {
@@ -355,11 +359,13 @@ func untargz(r io.Reader, target string) error {
 		if err != nil {
 			return fmt.Errorf("failed to create file: %w", err)
 		}
-		defer file.Close()
-
 		_, err = io.Copy(file, tarReader) //nolint:gosec
+		closeErr := file.Close()
 		if err != nil && !errors.Is(err, io.EOF) {
 			return fmt.Errorf("failed to extract file: %w", err)
+		}
+		if closeErr != nil {
+			return fmt.Errorf("failed to close file: %w", closeErr)
 		}
 	}
 	return nil

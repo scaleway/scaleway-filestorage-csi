@@ -186,6 +186,18 @@ func (d *nodeService) NodePublishVolume(ctx context.Context, req *csi.NodePublis
 		return &csi.NodePublishVolumeResponse{}, nil
 	}
 
+	if volumeCapability.GetAccessMode().GetMode() == csi.VolumeCapability_AccessMode_SINGLE_NODE_SINGLE_WRITER {
+		refs, err := d.mounter.GetMountRefs(stagingTargetPath)
+		if err != nil {
+			return nil, status.Errorf(codes.Internal, "unable to get mount references of staging target path: %s", err)
+		}
+		for _, ref := range refs {
+			if ref != targetPath {
+				return nil, status.Errorf(codes.FailedPrecondition, "volume is already published at %s with single node single writer access mode", ref)
+			}
+		}
+	}
+
 	mountOptions := append([]string{"bind"}, req.GetVolumeCapability().GetMount().GetMountFlags()...)
 
 	if req.GetReadonly() {

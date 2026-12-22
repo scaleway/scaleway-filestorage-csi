@@ -25,8 +25,10 @@ var fileSystemTerminalStatuses = []file.FileSystemStatus{
 // for the FileSystem to be in a terminal status.
 func (c *client) CreateFileSystem(ctx context.Context, name string, size int64, region scw.Region) (*file.FileSystem, error) {
 	fs, err := c.file.CreateFileSystem(&file.CreateFileSystemRequest{
-		Name:   name,
-		Size:   uint64(size),
+		Name: name,
+		FromEmpty: &file.CreateFileSystemRequestFromEmpty{
+			Size: scw.Size(size),
+		},
 		Region: region,
 	}, scw.WithContext(ctx))
 	if err != nil {
